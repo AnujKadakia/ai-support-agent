@@ -46,7 +46,8 @@ def load_cases(paths: list[str | Path]) -> list[EvalCase]:
     cases: list[EvalCase] = []
     for p in paths:
         p = Path(p)
-        files = sorted(p.glob("*.jsonl")) if p.is_dir() else [p]
+        # skip raw downloads (e.g. cfpb.raw.jsonl); they aren't eval cases
+        files = sorted(f for f in p.glob("*.jsonl") if not f.name.endswith(".raw.jsonl")) if p.is_dir() else [p]
         for f in files:
             for i, line in enumerate(f.read_text().splitlines(), 1):
                 if line.strip():

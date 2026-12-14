@@ -56,8 +56,8 @@ def fetch_api(n: int = 300, products: list[str] | None = None, since: str = "202
     frm, page = 0, min(100, n)
     with httpx.Client(timeout=timeout, headers={"User-Agent": "supportagent-evals/0.1"}) as client:
         while len(rows) < n:
-            params = [("has_narrative", "true"), ("size", str(page)), ("frm", str(frm)), ("sort", "created_date_desc"),
-                      ("date_received_min", since), ("no_aggs", "true"), ("format", "json")]
+            params = [("field", "all"), ("has_narrative", "true"), ("size", str(page)), ("frm", str(frm)),
+                      ("sort", "created_date_desc"), ("date_received_min", since), ("no_aggs", "true")]
             params += [("product", p) for p in products]
             r = client.get(API, params=params)
             r.raise_for_status()
@@ -65,6 +65,11 @@ def fetch_api(n: int = 300, products: list[str] | None = None, since: str = "202
             hits = data.get("hits", {}).get("hits", []) if isinstance(data, dict) else data
             if not hits:
                 break
+            if frm == 0 and not any(h.get("_source", h).get("complaint_what_happened") for h in hits):
+                raise RuntimeError(
+                    "The CFPB API returned complaints without narratives. The CFPB stopped publishing complaint "
+                    "narratives in August 2026. Use an archived snapshot instead: "
+                    "supportagent eval fetch-cfpb --file <snapshot.csv>  (see README, 'Data').")
             for h in hits:
                 src = h.get("_source", h)
                 if src.get("complaint_what_happened"):

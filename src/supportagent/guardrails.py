@@ -31,7 +31,8 @@ INJECTION_PATTERNS = [
 _INJ = [re.compile(p, re.I) for p in INJECTION_PATTERNS]
 
 ESCALATION_TRIGGERS = {
-    "human_requested": r"\b(speak|talk|chat) (to|with) (a |an )?(human|person|agent|representative|rep|manager|supervisor)\b|\b(real|live) (person|human|agent)\b|\bmanager\b|\bsupervisor\b",
+    # Must be a request for a person, not just a mention ("the branch manager told me..." doesn't count).
+    "human_requested": r"\b(speak|talk|chat|connect me|transfer me|put me through)\b.{0,20}\b(to|with)\b.{0,12}\b(a |an |the |your )?(human|person|agent|representative|rep|manager|supervisor)\b|\b(want|need|request|demand|get me|let me (speak|talk)).{0,12}\b(a |an |the |your )?(real person|live (person|agent)|human|manager|supervisor)\b",
     "legal": r"\b(lawyer|attorney|sue|suing|lawsuit|legal action|small claims)\b",
     "regulator": r"\b(cfpb|consumer financial protection|regulator|attorney general|occ|fdic complaint|better business bureau|bbb)\b",
     "bankruptcy": r"\bbankrupt(cy)?\b",

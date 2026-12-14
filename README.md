@@ -206,5 +206,10 @@ docs/EVALUATION.md  test methodology and metric definitions
 
 ## Data and license
 
+- **CFPB narratives cutoff:** the CFPB stopped publishing complaint narratives in August 2026. The test set uses
+  1,700 complaints (2015-2017) from a public archived copy of the database on Hugging Face
+  (`milesbutler/consumer_complaints`), loaded with `supportagent eval fetch-cfpb --file <csv>`. 150 were sampled;
+  all 35 auto-flagged labels were reviewed by hand.
+
 - CFPB Consumer Complaint Database: public data published by the Consumer Financial Protection Bureau. This project is not affiliated with or endorsed by the CFPB.
 - Code: MIT License.
