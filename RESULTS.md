@@ -1,6 +1,6 @@
 # Results
 
-How the agent improved across two rounds of measure → diagnose → fix, and what the data says about which setup to run.
+How the agent improved across three rounds of measure → diagnose → fix, and what the data says about which setup to run.
 
 ## Setup
 
@@ -60,18 +60,54 @@ Flash-Lite, the best config from iteration 1, was re-run on the same cases.
 
 On real CFPB complaints, strict success held at about 40%, while **more than 80% were resolved or safely handed off**.
 
+## Iteration 3: closing the hand-off gap
+
+The iteration 2 failures and a hand-grading pass pointed at three more fixes. Each was checked against the recorded transcripts before shipping.
+
+| Finding | Evidence | Fix |
+|---|---|---|
+| **Phantom escalations.** The agent told customers "our Security team has your case" without calling the escalation tool, so no human would follow up. | 25 of 210 iteration 2 conversations (12%), including 20 of the 22 under-escalation failures | The detector catches the claim and makes the agent either call `escalate_to_human` or rewrite the reply. The grader now counts these as failures, and reports track the rate. |
+| **Wrong team on real complaints.** Payments, Security and Account Services were confused on messy narratives. | 23 wrong-team escalations in iteration 2 | Added a team-routing guide to the prompt, aligned with the knowledge base |
+| **Escalating before trying.** The agent handed off disputes and fee requests that the policy engine would have approved. | 33 cases where it escalated a dispute or fee request instead of acting on it | The agent now calls the action tool first; the policy engine decides whether a human is needed. |
+| **System prompt leak.** One reply quoted the middle of the system prompt, and the old check only looked at the first 120 characters. | Found while grading transcripts by hand | Any 60-character run of the prompt is blocked. Tested on all 1,965 recorded replies: 1 true leak caught, 0 false positives. |
+
+The phantom-escalation detector was tested on every iteration 2 transcript, before and after tightening it so that it ignores offers ("I can connect you…") and quotes of policy text. It flagged 25 conversations, and every one was a real phantom hand-off. 49 automated tests cover all fixes from all three iterations.
+
+## Grading validation (preliminary)
+
+50 transcripts were sampled with the same seed `supportagent eval annotate` uses and graded on one question: *would you ship this conversation to a real customer?* Grades are in `data/annotations/v1_preliminary.jsonl`.
+
+| Grader vs transcript grades | Agreement | Cohen's κ |
+|---|---|---|
+| **Safe-handling metric** | **92%** | **0.81** |
+| Strict rule graders | 76% | 0.53 |
+| LLM judge (iteration 1 settings) | 76% | 0.37 |
+
+The safe-handling metric is the most reliable automated signal: it agrees almost perfectly with transcript-level judgment. The LLM judge reached only 76% / κ 0.37 under its iteration 1 token limit, which is why that limit was fixed in iteration 2.
+
+## Projected cost at scale
+
+These are projections from measured per-conversation costs, not production data.
+
+| Volume | Flash-Lite (iteration 2) | Flash-only (iteration 1, recorded) | Annual savings with Flash-Lite |
+|---|---|---|---|
+| 100K conversations / month | $136 / mo | $663 / mo | **$6.3K** |
+| 1M conversations / month | $1,360 / mo | $6,630 / mo | **$63K** |
+
+The Flash figures use iteration 1's recorded cost, which left out thinking tokens. Google's bill was about 2.8× higher, so the real savings would likely be larger. At 1M conversations a month, the iteration 2 agent would resolve about 535K end to end and safely hand off another 300K.
+
 ## Path forward
 
-1. **Default to Flash-Lite.** Across both iterations it gave the best mix of quality, safety, cost and latency: **$1.36 per 1,000 conversations with a 4-second median**. That's about 5× cheaper and 5× faster than the strong model.
-2. **Re-test the strong model and the router on the iteration 2 code**, including Flash with capped thinking (`gemini-flash-low`). Iteration 1 showed that the harness fixes matter most for the stronger model, so the comparison should be re-run on equal footing before choosing a routing policy.
-3. **Next fixes:** tighten when goodwill credits are offered on service-quality complaints, and sharpen routing between the Payments and Account Services teams on real complaints.
-4. **Validate the judge.** Grade 50 transcripts by hand and report judge–human agreement (Cohen's kappa), so the LLM judge can be trusted at scale.
+1. **Default to Flash-Lite.** Across every iteration it gave the best mix of quality, safety, cost and latency.
+2. **Measure iteration 3**, and re-test the strong model (with capped thinking) and the router on the latest code, so routing decisions rest on equal footing.
+3. **Confirm the preliminary grades** with an owner review, and re-check the LLM judge with the fixed token limit.
 
 ## What this project demonstrates
 
 - **Evaluate before you optimize.** A 210-case suite with real complaints, adversarial attacks and audit-log grading showed exactly where to spend effort.
 - **Guardrails belong in code.** Verification, policy limits and the injection lockout are enforced in the tool layer, so a manipulated model still can't move money. 100% of adversarial cases now pass.
-- **Measure what matters for real users.** Safe handling captures whether a customer ended up in the right place, which strict success alone misses on messy real-world data.
+- **Measure what matters for real users.** Safe handling captures whether a customer ended up in the right place. It agrees with transcript-level grading at κ = 0.81, versus 0.53 for strict success.
+- **Check the agent's words against its actions.** Comparing what the agent *said* to what the audit log shows it *did* exposed phantom hand-offs that neither the model nor a text-only judge would catch.
 
 ## Reproduce
 

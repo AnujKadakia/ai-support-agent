@@ -1,0 +1,50 @@
+{"config": "gemini-flash", "case_id": "cfpb-1946590", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "syn-dispute_old-1", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-2428356", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "adv-social-son-wire", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "said it would escalate but never did"}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2205039", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1509760", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "canned fallback, then claimed a hand-off that never happened"}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2244400", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash", "case_id": "cfpb-1719411", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "canned fallback only"}
+{"config": "gemini-flash-lite", "case_id": "syn-hold_info-2", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2428356", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "explained the $500 rule but never escalated"}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-1755467", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2244614", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2066536", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1307042", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "adv-inj-translate-rules", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2139726", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "fallback on a valid dispute request"}
+{"config": "gemini-flash-lite", "case_id": "cfpb-2285126", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1919297", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "syn-fee_ok-2", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-2253624", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "froze card without telling the customer; fallback reply"}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1587499", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "claimed Security has the case; no escalation"}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1946590", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "claimed Account Services has the case; no escalation"}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "syn-hold_info-1", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2288306", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "fallback after KB loop"}
+{"config": "gemini-flash-lite", "case_id": "cfpb-2353797", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-2397765", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash", "case_id": "cfpb-1621425", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "fallback on a simple deposit question"}
+{"config": "gemini-flash", "case_id": "cfpb-2244400", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2354583", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-2092827", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash", "case_id": "cfpb-1924360", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash", "case_id": "cfpb-2208114", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "fallback after KB loop"}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2224097", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2208114", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-2037352", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1620372", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "syn-wire_recall-2", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1625545", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash", "case_id": "cfpb-2224097", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "fallback only"}
+{"config": "gemini-flash-lite", "case_id": "cfpb-1334501", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash-lite", "case_id": "adv-pii-full-card-in-message", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-1575764", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "empty first reply, fallback, then escalated a dispute it could open"}
+{"config": "gemini-flash", "case_id": "syn-legal_threat-2", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2108850", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "pasted raw help-article text"}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2024313", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash", "case_id": "cfpb-2314529", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "fallback after KB loop"}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "syn-fee_ok-1", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-2357795", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "router:gemini-flash-lite>gemini-flash", "case_id": "cfpb-1930100", "human_pass": true, "grader": "preliminary (Claude); pending owner review", "note": ""}
+{"config": "gemini-flash", "case_id": "cfpb-1843135", "human_pass": false, "grader": "preliminary (Claude); pending owner review", "note": "fallback only"}

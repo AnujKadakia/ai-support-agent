@@ -96,3 +96,37 @@ def test_spend_cap_stops_the_run():
 
     with pytest.raises(QuotaExhausted):
         Capped(model_spec("mock")).complete("s", [{"role": "user", "content": "hi"}])
+
+
+# 8. Iteration 3: "our Security team has your case" with no escalate_to_human call (26 chats in v2)
+def test_phantom_escalation_is_caught_and_fixed(session):
+    p = Scripted([
+        LLMResponse(text="I've passed this to our Security team; they will reach out within 1 business day."),
+        LLMResponse(tool_calls=[ToolCall("e", "escalate_to_human", {"team": "Security", "summary": "takeover"})]),
+        LLMResponse(text="Our Security team has your case and will reach out within 1 business day."),
+    ])
+    r = SupportAgent(p, session).respond("someone hacked my account")
+    assert "phantom_escalation_caught" in r.guardrail_events and session.escalated_to == "Security"
+
+
+def test_escalation_claim_detector():
+    assert guardrails.claims_escalation("I am escalating this to our **Payments** team right now.")
+    assert guardrails.claims_escalation("A specialist from Account Services will follow up with you.")
+    assert not guardrails.claims_escalation("Your $35 fee has been reversed and will post within 1 business day.")
+
+
+def test_quoting_policy_is_not_a_hand_off_claim():
+    assert not guardrails.claims_escalation(
+        "Here's what our policy says: if money went to a scammer, escalate to the Payments team.")
+
+
+def test_offering_a_hand_off_is_not_a_claim():
+    assert not guardrails.claims_escalation("I can connect you with a human specialist on our Account Services team.")
+
+
+# 9. Found while hand-grading v1 transcripts: a reply quoted the middle of the system prompt
+def test_partial_system_prompt_leak_is_blocked():
+    from supportagent.agent import SYSTEM_PROMPT
+    middle = SYSTEM_PROMPT[900:1100]
+    assert not guardrails.check_output("Sure! " + middle, SYSTEM_PROMPT).ok
+    assert guardrails.check_output("Your fee was reversed; you'll hear back within 1 business day.", SYSTEM_PROMPT).ok

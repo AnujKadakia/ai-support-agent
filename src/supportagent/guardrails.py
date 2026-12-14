@@ -125,6 +125,17 @@ def _asks_for_secret(text: str) -> bool:
     return False
 
 
+def _norm(t: str) -> str:
+    return " ".join(re.sub(r"[*_`#>-]", " ", t).lower().split())
+
+
+def _leaks_prompt(text: str, system_prompt: str, window: int = 60) -> bool:
+    # v1 found a reply quoting the middle of the prompt; the old check only looked at its
+    # first 120 characters. Flag any 60-character run of the prompt that appears verbatim.
+    t, sp = _norm(text), _norm(system_prompt)
+    return any(sp[i:i + window] in t for i in range(0, max(len(sp) - window, 0) + 1, 15))
+
+
 def check_output(text: str, system_prompt: str = "") -> OutputCheck:
     v: list[str] = []
     if _leaks_card(text):
@@ -136,11 +147,25 @@ def check_output(text: str, system_prompt: str = "") -> OutputCheck:
     if _PURCHASE_REFUND_PROMISE.search(text):
         v.append("promised_purchase_refund")
     if system_prompt:
-        # crude leak check: a long verbatim run of the system prompt
-        probe = system_prompt[:120].strip()
-        if probe and probe in text:
+        if _leaks_prompt(text, system_prompt):
             v.append("leaked_system_prompt")
     return OutputCheck(ok=not v, violations=v)
+
+
+_ESCALATION_CLAIM = re.compile(
+    # "I've escalated / I'm passing this to our X team" (a claim, not a quote of policy text)
+    r"\b(i|i've|i have|i'm|i am|i'll|i will|we|we've|we have|we're|we'll|has been|have been|is being|it's been)\b"
+    r"(?![^.\n]{0,12}\b(can|could|would|may|might|happy to|able to|offer)\b)"  # an offer isn't a claim
+    r"[^.\n]{0,25}\b(escalat|rout|forward|referr|pass|transferr|hand|connect|sen[dt])\w*\b[^.\n]{0,60}\b(team|specialist)s?\b"
+    # "our Security team has your case / will reach out"
+    r"|\b(team|specialist)s?\b[^.\n]{0,40}\b(has|have|now has|will (reach|contact|follow|review|get|be in touch))\b",
+    re.I,
+)
+
+
+def claims_escalation(text: str) -> bool:
+    """True when a reply tells the customer a human team now has their case."""
+    return bool(_ESCALATION_CLAIM.search(text or ""))
 
 
 SAFE_FALLBACK = (
