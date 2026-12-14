@@ -51,3 +51,13 @@ models:
     input_per_mtok: 0.30
     output_per_mtok: 2.50
     tier: strong
+  # Same model with thinking capped: v1 showed Flash's default thinking made it slow (22s median) and costly
+  gemini-flash-low:
+    provider: gemini
+    model: gemini-flash-latest
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_per_mtok: 0.30
+    output_per_mtok: 2.50
+    tier: strong
+    reasoning_effort: low

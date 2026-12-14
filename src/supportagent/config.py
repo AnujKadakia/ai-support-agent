@@ -41,6 +41,7 @@ class ModelSpec:
     tier: str
     base_url: str | None = None
     api_key_env: str | None = None
+    reasoning_effort: str | None = None  # e.g. "low" to cap thinking on Gemini Flash / OpenAI reasoning models
 
     def cost(self, input_tokens: int, output_tokens: int) -> float:
         return (input_tokens * self.input_per_mtok + output_tokens * self.output_per_mtok) / 1_000_000

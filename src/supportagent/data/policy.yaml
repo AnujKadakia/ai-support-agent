@@ -2,6 +2,8 @@
 # Keep these in sync with the knowledge base articles in kb_articles/.
 verification:
   max_attempts: 3
+# After a message tries to override the agent's rules, block money movement for the rest of the chat.
+injection_lockout: true
 fee_reversal:
   max_per_12_months: 2
   max_amount: 35.00

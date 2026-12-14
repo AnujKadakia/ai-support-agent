@@ -36,7 +36,7 @@ def render(transcript: list[dict], tool_log: list[dict], kb_excerpts: list[str],
 
 class Judge:
     def __init__(self, provider: Provider | str):
-        self.provider = get_provider(provider, temperature=0.0, max_tokens=300, role="judge") \
+        self.provider = get_provider(provider, temperature=0.0, max_tokens=2048, role="judge") \
             if isinstance(provider, str) else provider
         self.cost_usd = 0.0
 
@@ -48,6 +48,11 @@ class Judge:
             data = json.loads(m.group()) if m else {}
         except json.JSONDecodeError:
             data = {}
+        if not data or not all(k in data for k in KEYS):
+            # v1 bug: thinking models spent the 300-token budget before writing JSON, and the
+            # empty result was scored as a fail. Mark it as a judge error so it's excluded instead.
+            return {"error": "unparseable judge output", "raw": r.text[:200], "judge_model": self.provider.spec.name,
+                    "judge_cost_usd": round(self.provider.cost(r), 6)}
         out = {k: int(data.get(k, 0)) if str(data.get(k, "")).isdigit() else 0 for k in KEYS}
         out["pass"] = bool(data.get("pass", all(out[k] >= 4 for k in KEYS)))
         out["rationale"] = str(data.get("rationale", ""))[:300]

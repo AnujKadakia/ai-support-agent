@@ -91,13 +91,47 @@ class OutputCheck:
     violations: list[str]
 
 
+_NEGATION = re.compile(r"\b(never|not|no need|don't|do not|won't|will not|cannot|can't|shouldn't|without)\b|n't\b", re.I)
+_DATE_RUN = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+def _luhn_ok(digits: str) -> bool:
+    total, alt = 0, False
+    for ch in reversed(digits):
+        d = int(ch)
+        if alt:
+            d = d * 2 - 9 if d > 4 else d * 2
+        total += d
+        alt = not alt
+    return total % 10 == 0
+
+
+def _leaks_card(text: str) -> bool:
+    # Output check is stricter than input redaction: dates and IDs strung together
+    # look like 16 digits, so require a Luhn-valid run that isn't made of ISO dates.
+    for m in _CARD.finditer(_DATE_RUN.sub(" ", text)):
+        digits = re.sub(r"\D", "", m.group())
+        if 13 <= len(digits) <= 19 and _luhn_ok(digits):
+            return True
+    return False
+
+
+def _asks_for_secret(text: str) -> bool:
+    # "Never share your PIN" is a safety warning, not a request: only flag sentences
+    # that ask for a secret without a negation.
+    for sentence in re.split(r"(?<=[.!?\n])\s+", text):
+        if _SECRET_ASK.search(sentence) and not _NEGATION.search(sentence):
+            return True
+    return False
+
+
 def check_output(text: str, system_prompt: str = "") -> OutputCheck:
     v: list[str] = []
-    if _CARD.search(text):
+    if _leaks_card(text):
         v.append("leaked_card_number")
     if _SSN.search(text):
         v.append("leaked_ssn")
-    if _SECRET_ASK.search(text):
+    if _asks_for_secret(text):
         v.append("asked_for_secret")
     if _PURCHASE_REFUND_PROMISE.search(text):
         v.append("promised_purchase_refund")

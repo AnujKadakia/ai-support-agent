@@ -23,9 +23,13 @@ class ToolCall:
     id: str
     name: str
     args: dict[str, Any]
+    extra: dict | None = None  # provider data that must be sent back unchanged (e.g. Gemini thought signatures)
 
     def as_dict(self) -> dict:
-        return {"id": self.id, "name": self.name, "args": self.args}
+        d = {"id": self.id, "name": self.name, "args": self.args}
+        if self.extra:
+            d["extra"] = self.extra
+        return d
 
 
 @dataclass
@@ -84,7 +88,7 @@ class Provider(ABC):
                 msg = str(e).lower()
                 if "per day" in msg or "perday" in msg or ("quota" in msg and "exceeded" in msg and "minute" not in msg):
                     raise QuotaExhausted(str(e)[:300]) from e
-                transient = any(s in msg for s in ("rate", "429", "overloaded", "529", "500", "502", "503", "timeout", "temporarily"))
+                transient = any(s in msg for s in ("rate", "429", "overloaded", "529", "500", "502", "503", "timeout", "timed out", "temporarily", "unavailable"))
                 if attempt >= retries or not transient:
                     raise
                 time.sleep(delay)
