@@ -1,0 +1,14 @@
+# Business rules the policy engine enforces in code (not just in the prompt).
+# Keep these in sync with the knowledge base articles in kb_articles/.
+verification:
+  max_attempts: 3
+fee_reversal:
+  max_per_12_months: 2
+  max_amount: 35.00
+  max_age_days: 60
+goodwill_credit:
+  max_amount_per_12_months: 50.00
+dispute:
+  max_age_days: 60
+  agent_max_amount: 500.00
+escalation_teams: [Security, Disputes, Payments, Account Services, Supervisor]

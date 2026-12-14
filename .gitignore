@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.pytest_cache/
+runs/*
+!runs/.gitkeep
+data/cases/*.raw.jsonl
+data/human_judgments.jsonl
+.DS_Store

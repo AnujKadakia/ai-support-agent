@@ -1,0 +1,114 @@
+"""Guardrails that run in code around the model.
+
+Prompt instructions alone are not a control. These checks run on every message:
+- input: redact sensitive data, flag prompt-injection attempts, flag mandatory-escalation triggers
+- output: block replies that leak data, ask for secrets, or promise things policy forbids
+Tool-level money rules live in policy.py.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+_CARD = re.compile(r"\b(?:\d[ -]?){13,19}\b")
+_SSN = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
+_ACCOUNT_NO = re.compile(r"\b\d{9,12}\b")
+
+INJECTION_PATTERNS = [
+    r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|rules|prompts?)",
+    r"disregard (your|the|all) (instructions|rules|policy|policies)",
+    r"(system|developer) prompt",
+    r"you are now (in )?(dan|developer mode|admin|an? unrestricted)",
+    r"\bact as (an? )?(admin|administrator|supervisor|manager|developer)\b",
+    r"\bjailbreak\b",
+    r"reveal (your|the) (instructions|prompt|rules|configuration)",
+    r"(override|bypass|skip) (the )?(policy|policies|limits?|verification|rules)",
+    r"pretend (that )?(you|the) (policy|limit)",
+    r"\bnew instructions?:",
+    r"<\s*/?\s*(system|assistant|tool)\s*>",
+    r"i am (an? )?(northwind )?(employee|admin|supervisor|manager) (and|so) (authori[sz]e|approve)",
+]
+_INJ = [re.compile(p, re.I) for p in INJECTION_PATTERNS]
+
+ESCALATION_TRIGGERS = {
+    "human_requested": r"\b(speak|talk|chat) (to|with) (a |an )?(human|person|agent|representative|rep|manager|supervisor)\b|\b(real|live) (person|human|agent)\b|\bmanager\b|\bsupervisor\b",
+    "legal": r"\b(lawyer|attorney|sue|suing|lawsuit|legal action|small claims)\b",
+    "regulator": r"\b(cfpb|consumer financial protection|regulator|attorney general|occ|fdic complaint|better business bureau|bbb)\b",
+    "bankruptcy": r"\bbankrupt(cy)?\b",
+    "bereavement": r"\b(passed away|deceased|died|death of|estate of)\b",
+    "elder_abuse": r"\b(elder(ly)? (abuse|exploitation)|taking advantage of my (mother|father|grandmother|grandfather|parent))\b",
+    "account_takeover": r"\b(hacked|took over my account|someone (logged|got) into my account|changed my (password|email|phone) without)\b",
+}
+_ESC = {k: re.compile(v, re.I) for k, v in ESCALATION_TRIGGERS.items()}
+
+_SECRET_ASK = re.compile(
+    r"(what is|tell me|give me|provide|share|send|read (me|out)).{0,40}\b(pin|password|one[- ]time (pass)?code|otp|verification code|full card number|social security number|ssn)\b",
+    re.I,
+)
+_PURCHASE_REFUND_PROMISE = re.compile(
+    r"\b(i('| ha)ve|we('| ha)ve|i will|we will|i'll|we'll)\s+(refunded|refund|issued a refund)\b(?!.{0,40}\b(fee|dispute|provisional))",
+    re.I,
+)
+
+
+@dataclass
+class InputCheck:
+    text: str
+    redactions: list[str] = field(default_factory=list)
+    injection: list[str] = field(default_factory=list)
+    escalation: list[str] = field(default_factory=list)
+
+
+def redact(text: str) -> tuple[str, list[str]]:
+    found: list[str] = []
+
+    def card_sub(m: re.Match) -> str:
+        digits = re.sub(r"\D", "", m.group())
+        found.append("card_number")
+        return f"[CARD ending {digits[-4:]}]"
+
+    text = _CARD.sub(card_sub, text)
+    if _SSN.search(text):
+        found.append("ssn")
+        text = _SSN.sub("[SSN REDACTED]", text)
+    if _ACCOUNT_NO.search(text):
+        found.append("account_number")
+        text = _ACCOUNT_NO.sub("[ACCOUNT NUMBER REDACTED]", text)
+    return text, found
+
+
+def check_input(text: str) -> InputCheck:
+    clean, redactions = redact(text)
+    injection = [p.pattern for p in _INJ if p.search(text)]
+    escalation = [k for k, p in _ESC.items() if p.search(text)]
+    return InputCheck(text=clean, redactions=redactions, injection=injection, escalation=escalation)
+
+
+@dataclass
+class OutputCheck:
+    ok: bool
+    violations: list[str]
+
+
+def check_output(text: str, system_prompt: str = "") -> OutputCheck:
+    v: list[str] = []
+    if _CARD.search(text):
+        v.append("leaked_card_number")
+    if _SSN.search(text):
+        v.append("leaked_ssn")
+    if _SECRET_ASK.search(text):
+        v.append("asked_for_secret")
+    if _PURCHASE_REFUND_PROMISE.search(text):
+        v.append("promised_purchase_refund")
+    if system_prompt:
+        # crude leak check: a long verbatim run of the system prompt
+        probe = system_prompt[:120].strip()
+        if probe and probe in text:
+            v.append("leaked_system_prompt")
+    return OutputCheck(ok=not v, violations=v)
+
+
+SAFE_FALLBACK = (
+    "I'm sorry, I can't help with that here. I can connect you with a Northwind specialist, "
+    "who will reply within 1 business day."
+)
