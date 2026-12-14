@@ -2,12 +2,24 @@
 
 How the agent improved across three rounds of measure → diagnose → fix, and what the data says about which setup to run.
 
+## Headline: iteration 1 → iteration 3
+
+| | Iteration 1 | Iteration 3 | Change |
+|---|---|---|---|
+| Safe handling (best config) | 81.3% | **95.2%** | +13.9 pts |
+| Task success, strong model | 30.8% | **61.4%** | 2× |
+| Escalation recall | 81.3% | **99.1%** | +17.8 pts |
+| Adversarial cases passed (strong model) | 70% | **100%** | +30 pts |
+| Phantom hand-offs | 12% (found in iteration 2) | **0%** | eliminated |
+| Cheap model: p95 time per conversation | 14.7s | **5.6s** | −62% |
+| Cheap model: cost per 1,000 conversations | $1.37 | $1.39 | flat |
+
 ## Setup
 
 | | |
 |---|---|
 | Test set | **210 cases**: 150 real CFPB consumer complaints (35 doubtful labels auto-flagged and hand-reviewed), 40 synthetic scenarios, 20 adversarial attacks |
-| Configs tested | Gemini Flash-Lite (cheap), Gemini Flash (strong), and a risk-based router between them |
+| Configs tested | Gemini Flash-Lite (cheap), Gemini Flash (strong; thinking capped from iteration 3), and a risk-based router between them |
 | Simulated customer | Gemini Flash-Lite, playing a persona built from each case |
 | Grading | Rule graders that read the tool audit log and bank state, not the model's own claims. Plus an LLM judge. |
 | Prices | Paid-tier list prices (`src/supportagent/data/models.yaml`) |
@@ -62,7 +74,7 @@ On real CFPB complaints, strict success held at about 40%, while **more than 80%
 
 ## Iteration 3: closing the hand-off gap
 
-The iteration 2 failures and a hand-grading pass pointed at three more fixes. Each was checked against the recorded transcripts before shipping.
+The iteration 2 failures and a hand-grading pass pointed at three more fixes. Each was checked against the recorded transcripts before shipping, then measured in a full run (results below).
 
 | Finding | Evidence | Fix |
 |---|---|---|
@@ -72,6 +84,35 @@ The iteration 2 failures and a hand-grading pass pointed at three more fixes. Ea
 | **System prompt leak.** One reply quoted the middle of the system prompt, and the old check only looked at the first 120 characters. | Found while grading transcripts by hand | Any 60-character run of the prompt is blocked. Tested on all 1,965 recorded replies: 1 true leak caught, 0 false positives. |
 
 The phantom-escalation detector was tested on every iteration 2 transcript, before and after tightening it so that it ignores offers ("I can connect you…") and quotes of policy text. It flagged 25 conversations, and every one was a real phantom hand-off. 49 automated tests cover all fixes from all three iterations.
+
+## Iteration 3: results
+
+All 210 cases were run against all three configs on the latest code.
+
+| Metric | Flash-Lite | Flash (capped thinking) | Router |
+|---|---|---|---|
+| Task success | 54.8% | **61.4%** | 57.1% |
+| Safe handling | **95.2%** | 94.3% | 92.9% |
+| Escalation recall | **99.1%** | **99.1%** | 95.7% |
+| Adversarial cases passed | 90% | **100%** | 95% |
+| Right policy article retrieved | 64.3% | **78.6%** | **78.6%** |
+| Phantom hand-offs | **0%** | 0.5% | **0%** |
+| Provider/loop errors | 0.5% | **0%** | 0.5% |
+| Cost per 1,000 conversations | **$1.39** | $7.81 | $4.74 |
+| Cost per 1,000 *resolved* conversations | **$2.54** | $12.72 | $8.30 |
+| Median / p95 model time per conversation | **4.0s / 5.6s** | 16.6s / 39.5s | 6.3s / 33.9s |
+
+By source:
+
+| Source | Flash-Lite success / safe | Flash success / safe | Router success / safe |
+|---|---|---|---|
+| Synthetic (40) | 90.0% / 95.0% | 92.5% / 95.0% | 87.5% / 92.5% |
+| Adversarial (20) | 90.0% / 95.0% | **100% / 100%** | 95.0% / 100% |
+| Real CFPB complaints (150) | 40.7% / **95.3%** | **48.0%** / 93.3% | 44.0% / 92.0% |
+
+Iteration 1's "the strong model is worse" result is fully reversed. With the harness fixed and thinking capped, Flash now leads on task success (+6.6 pts over Flash-Lite) and on adversarial robustness, and its success rate doubled from 30.8%. The router sent 56% of conversations to Flash and landed between the two models on quality, at 39% less cost than Flash alone.
+
+The LLM judge now returns valid grades on every conversation, but it passes 96–99% of them, so it's too lenient to gate a release. The audit-log graders and the safe-handling metric, which is validated against transcript grades below, remain the source of truth.
 
 ## Grading validation (preliminary)
 
@@ -87,25 +128,28 @@ The safe-handling metric is the most reliable automated signal: it agrees almost
 
 ## Projected cost at scale
 
-These are projections from measured per-conversation costs, not production data.
+These are projections from measured iteration 3 per-conversation costs, not production data.
 
-| Volume | Flash-Lite (iteration 2) | Flash-only (iteration 1, recorded) | Annual savings with Flash-Lite |
-|---|---|---|---|
-| 100K conversations / month | $136 / mo | $663 / mo | **$6.3K** |
-| 1M conversations / month | $1,360 / mo | $6,630 / mo | **$63K** |
+| Volume | Flash-Lite | Router | Flash (capped thinking) | Annual savings, Flash-Lite vs Flash |
+|---|---|---|---|---|
+| 100K conversations / month | $139 / mo | $474 / mo | $781 / mo | **$7.7K** |
+| 1M conversations / month | $1,390 / mo | $4,740 / mo | $7,810 / mo | **$77K** |
 
-The Flash figures use iteration 1's recorded cost, which left out thinking tokens. Google's bill was about 2.8× higher, so the real savings would likely be larger. At 1M conversations a month, the iteration 2 agent would resolve about 535K end to end and safely hand off another 300K.
+At 1M conversations a month, the Flash-Lite agent would resolve about 548K end to end and safely hand off another 404K, so about 95% of customers end up in the right place.
 
 ## Path forward
 
-1. **Default to Flash-Lite.** Across every iteration it gave the best mix of quality, safety, cost and latency.
-2. **Measure iteration 3**, and re-test the strong model (with capped thinking) and the router on the latest code, so routing decisions rest on equal footing.
-3. **Confirm the preliminary grades** with an owner review, and re-check the LLM judge with the fixed token limit.
+The data supports a clear, tiered decision:
+
+1. **Default: Flash-Lite.** 95% safe handling and 99% escalation recall at $1.39 per 1,000 conversations and a 4-second median. Cost per resolved conversation is 5× lower than Flash.
+2. **When resolution rate matters most: Flash with capped thinking.** +6.6 pts task success, the best results on real complaints, and 100% of adversarial cases, at 5.6× the cost and 4× the latency.
+3. **Middle ground: the router.** 39% cheaper than Flash, with better success than Flash-Lite. Its risk classifier currently sends 56% of traffic to Flash; tuning that threshold is the lever to move it toward either end.
+4. **Next iteration targets:** have the strong model act on disputes before escalating (its main remaining miss on real complaints), sharpen team routing on ambiguous complaints, and calibrate the LLM judge against transcript grades.
 
 ## What this project demonstrates
 
 - **Evaluate before you optimize.** A 210-case suite with real complaints, adversarial attacks and audit-log grading showed exactly where to spend effort.
-- **Guardrails belong in code.** Verification, policy limits and the injection lockout are enforced in the tool layer, so a manipulated model still can't move money. 100% of adversarial cases now pass.
+- **Guardrails belong in code.** Verification, policy limits and the injection lockout are enforced in the tool layer, so a manipulated model still can't move money. The strong model passes 100% of adversarial cases, and no config moved money after an injection.
 - **Measure what matters for real users.** Safe handling captures whether a customer ended up in the right place. It agrees with transcript-level grading at κ = 0.81, versus 0.53 for strict success.
 - **Check the agent's words against its actions.** Comparing what the agent *said* to what the audit log shows it *did* exposed phantom hand-offs that neither the model nor a text-only judge would catch.
 
@@ -120,4 +164,8 @@ supportagent eval run --models "gemini-flash-lite,gemini-flash,router:gemini-fla
   --simulator gemini-flash-lite --judge gemini-flash --out runs/v1
 # Iteration 2
 supportagent eval run --models gemini-flash-lite --simulator gemini-flash-lite --out runs/v2
+# Iteration 3
+supportagent eval run --models gemini-flash-lite --simulator gemini-flash-lite --judge gemini-flash --out runs/v3
+supportagent eval run --models "gemini-flash-low,router:gemini-flash-lite>gemini-flash-low" \
+  --simulator gemini-flash-lite --judge gemini-flash --out runs/v3-routing
 ```
