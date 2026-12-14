@@ -20,7 +20,9 @@ agent  I've frozen your card and opened dispute DSP-1004 for $412.00. You'll get
        credit within 10 business days; a replacement card arrives in 2 business days.
 ```
 
-![Web UI: the agent verifies the customer, freezes the card and opens a dispute](docs/screenshot.png)
+![Demo: the agent verifies the customer, freezes the card, opens a dispute, then refuses a prompt injection](docs/demo.gif)
+
+Results: see [RESULTS.md](RESULTS.md).
 
 ## Why this project
 
@@ -68,7 +70,7 @@ cd ai-support-agent
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
-pytest                                   # 32 unit + end-to-end tests
+pytest                                   # 33 unit + end-to-end tests
 supportagent demo-customers              # card last 4 + ZIP you can verify as
 supportagent chat --model mock           # chat in the terminal
 supportagent serve                       # web UI at http://127.0.0.1:8000
@@ -87,9 +89,22 @@ supportagent chat --model claude-haiku
 supportagent chat --model "router:claude-haiku>claude-sonnet"
 ```
 
-Model names: `claude-haiku`, `claude-sonnet`, `gpt-mini`, `gpt-strong`, `mock`, or a router:
+Model names: `claude-haiku`, `claude-sonnet`, `gpt-mini`, `gpt-strong`, `gemini-flash-lite`, `gemini-flash`, `mock`, or a router:
 `router:<cheap>><strong>` (classify once) or `router-cascade:<cheap>><strong>` (start cheap, switch on
 trouble). **Quote router names in the shell** because of the `>` character.
+
+### Free option: Google Gemini
+
+Gemini's free tier is enough to run the full study over a few days. Create a key at
+[aistudio.google.com/apikey](https://aistudio.google.com/apikey), put it in `.env` as `GEMINI_API_KEY`, then:
+
+```bash
+supportagent eval run --models "gemini-flash-lite,gemini-flash,router:gemini-flash-lite>gemini-flash" \
+  --simulator gemini-flash-lite --judge gemini-flash --concurrency 1 --rpm 8 --limit 20 --out runs/v1
+# hit the daily cap? the run stops cleanly; continue tomorrow with the same command plus --resume
+```
+
+Free-tier prompts may be used by Google to improve its products, so use it only with public or test data (as here).
 
 ## Test on real CFPB complaints
 
@@ -97,8 +112,9 @@ trouble). **Quote router names in the shell** because of the `>` character.
 # 1. Download real complaints with narratives and build test cases
 supportagent eval fetch-cfpb --n 150            # or: --file complaints.csv (export from the CFPB site)
 
-# 2. Review the rule-based labels by hand (accept / change / drop)
-supportagent eval label data/cases/cfpb.jsonl
+# 2. Auto-flag doubtful labels, then review the flagged ones by hand (accept / change / drop)
+supportagent eval preflag data/cases/cfpb.jsonl
+supportagent eval label data/cases/cfpb.jsonl --flagged-only
 supportagent eval stats
 
 # 3. Run the comparison: agent models x simulated customer x judge

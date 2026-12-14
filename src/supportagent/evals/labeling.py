@@ -20,16 +20,22 @@ TEAMS = ["Security", "Disputes", "Payments", "Account Services", "Supervisor"]
 console = Console()
 
 
-def review_cases(path: str | Path, only_unreviewed: bool = True) -> None:
+def review_cases(path: str | Path, only_unreviewed: bool = True, flagged_only: bool = False) -> None:
+    from .preflag import is_flagged
+
     path = Path(path)
     cases = load_cases([path])
     changed = 0
     for i, c in enumerate(cases):
         if only_unreviewed and c.labels_source == "human":
             continue
+        if flagged_only and not is_flagged(c):
+            continue
         meta = c.cfpb or {}
         console.print(Panel(c.opening_message, title=f"[{i + 1}/{len(cases)}] {c.id}  ·  {meta.get('product', '')} / {meta.get('issue', '')} / {meta.get('sub_issue', '')}"))
         console.print(f"Scenario: [bold]{c.category}[/]   Fixture facts: {c.persona.splitlines()[0]}")
+        if is_flagged(c):
+            console.print(f"[yellow]Flag: {c.notes.split('| FLAGS:')[1].strip()}[/]")
         console.print(f"Proposed: outcome=[bold]{c.expected.outcome}[/] teams={c.expected.escalation_teams} also_ok={c.expected.also_acceptable}")
         choice = typer.prompt("[a]ccept / [c]hange / [s]kip / [d]rop / [q]uit", default="a").strip().lower()
         if choice == "q":

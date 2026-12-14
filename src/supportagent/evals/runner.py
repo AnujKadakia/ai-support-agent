@@ -18,6 +18,7 @@ from ..tools import Session
 from .dataset import EvalCase
 from .graders import grade
 from .judge import Judge
+from ..llm.base import QuotaExhausted
 from .simulator import CustomerSimulator
 
 
@@ -107,21 +108,41 @@ def run_case(case: EvalCase, config: AgentConfig, simulator: str = "mock", judge
 
 def run_suite(cases: list[EvalCase], configs: list[str], simulator: str = "mock", judge: str | None = None,
               concurrency: int = 4, out_dir: str | Path | None = None, max_turns: int | None = None,
-              progress: Callable[[int, int, dict], None] | None = None) -> Path:
+              progress: Callable[[int, int, dict], None] | None = None, resume: bool = False) -> Path:
     out = Path(out_dir) if out_dir else RUNS_DIR / datetime.now().strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True, exist_ok=True)
+    kept: list[dict] = []
+    if resume and (out / "results.jsonl").exists():
+        kept = [r for r in load_results(out) if "fatal_error" not in r and not r.get("errors")]
     meta = {"started": datetime.now().isoformat(timespec="seconds"), "configs": configs, "simulator": simulator,
             "judge": judge, "n_cases": len(cases), "case_ids": [c.id for c in cases], "max_turns": max_turns}
     (out / "run.json").write_text(json.dumps(meta, indent=2))
-    jobs = [(c, AgentConfig(cfg)) for cfg in configs for c in cases]
+    done_keys = {(r["config"], r["case_id"]) for r in kept}
+    jobs = [(c, AgentConfig(cfg)) for cfg in configs for c in cases if (cfg, c.id) not in done_keys]
     lock = threading.Lock()
     done = 0
+    stop = threading.Event()
+
+    def guarded(c, cfg):
+        if stop.is_set():
+            return None
+        return run_case(c, cfg, simulator, judge, max_turns)
+
     with open(out / "results.jsonl", "w") as f, ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool:
-        futs = {pool.submit(run_case, c, cfg, simulator, judge, max_turns): (c, cfg) for c, cfg in jobs}
+        for r in kept:
+            f.write(json.dumps(r, default=str) + "\n")
+        futs = {pool.submit(guarded, c, cfg): (c, cfg) for c, cfg in jobs}
         for fut in as_completed(futs):
             c, cfg = futs[fut]
             try:
                 r = fut.result()
+                if r is None:
+                    continue
+            except QuotaExhausted as e:
+                if not stop.is_set():
+                    stop.set()
+                    meta["stopped"] = f"Daily quota exhausted: {e}. Re-run the same command with --resume later."
+                continue
             except Exception as e:
                 r = {"config": cfg.label, "case_id": c.id, "source": c.source, "category": c.category,
                      "success": False, "fatal_error": f"{type(e).__name__}: {e}", "failure_reasons": ["fatal error"]}
@@ -132,6 +153,7 @@ def run_suite(cases: list[EvalCase], configs: list[str], simulator: str = "mock"
                 if progress:
                     progress(done, len(jobs), r)
     meta["finished"] = datetime.now().isoformat(timespec="seconds")
+    meta["completed"] = done + len(kept)
     (out / "run.json").write_text(json.dumps(meta, indent=2))
     return out
 

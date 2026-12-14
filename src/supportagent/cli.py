@@ -121,12 +121,31 @@ def fetch_cfpb(n: int = typer.Option(150, help="Number of eval cases to build"),
     console.print("[yellow]Next: review the rule-based labels with `supportagent eval label " + str(out) + "`[/]")
 
 
+@eval_app.command("preflag")
+def preflag_cmd(path: Path):
+    """Automatically flag CFPB cases whose rule-based label looks doubtful (writes flags into the file)."""
+    from .evals.dataset import load_cases, save_cases
+    from .evals.preflag import is_flagged, preflag
+
+    cases = load_cases([path])
+    stats = preflag(cases)
+    save_cases(cases, path)
+    t = Table("Case", "Scenario", "Label", "Why flagged")
+    for c in cases:
+        if is_flagged(c):
+            t.add_row(c.id, c.category, c.expected.outcome, c.notes.split("| FLAGS:")[1].strip()[:160])
+    console.print(t)
+    console.print(f"Flagged {stats['flagged']} of {stats['cfpb_cases']} CFPB cases. Review them with "
+                  f"`supportagent eval label {path} --flagged-only`")
+
+
 @eval_app.command("label")
-def label(path: Path, all_cases: bool = typer.Option(False, "--all", help="Include already-reviewed cases")):
+def label(path: Path, all_cases: bool = typer.Option(False, "--all", help="Include already-reviewed cases"),
+          flagged_only: bool = typer.Option(False, help="Only review cases flagged by `eval preflag`")):
     """Review and correct expected outcomes by hand (marks them labels_source=human)."""
     from .evals.labeling import review_cases
 
-    review_cases(path, only_unreviewed=not all_cases)
+    review_cases(path, only_unreviewed=not all_cases, flagged_only=flagged_only)
 
 
 @eval_app.command("stats")
@@ -149,7 +168,9 @@ def run(models_: str = typer.Option("mock", "--models", help="Comma-separated co
         limit: int | None = typer.Option(None, help="Run only the first N cases (after filtering)"),
         concurrency: int = typer.Option(4),
         max_turns: int | None = typer.Option(None),
-        out: Path | None = typer.Option(None, help="Output folder (default runs/<timestamp>)")):
+        out: Path | None = typer.Option(None, help="Output folder (default runs/<timestamp>)"),
+        resume: bool = typer.Option(False, help="Continue an interrupted run in --out (skips finished cases)"),
+        rpm: float = typer.Option(0, help="Max requests per minute per provider (e.g. 8 for Gemini free tier)")):
     """Run the eval suite and write results + reports."""
     from .evals.dataset import load_cases
     from .evals.report import write_report
@@ -161,6 +182,10 @@ def run(models_: str = typer.Option("mock", "--models", help="Comma-separated co
     if limit:
         all_cases = all_cases[:limit]
     configs = [m.strip() for m in models_.split(",") if m.strip()]
+    if rpm:
+        os.environ["SUPPORTAGENT_RPM"] = str(rpm)
+    if resume and not out:
+        raise typer.BadParameter("--resume needs --out <run folder>")
     console.print(f"Running {len(all_cases)} cases x {len(configs)} config(s) · simulator={simulator} · judge={judge or 'none'}")
 
     def progress(done, total, r):
@@ -169,7 +194,10 @@ def run(models_: str = typer.Option("mock", "--models", help="Comma-separated co
                       + ("" if r.get("success") else f" · {'; '.join(r.get('failure_reasons', []))[:140]}"))
 
     run_dir = run_suite(all_cases, configs, simulator=simulator, judge=judge, concurrency=concurrency,
-                        out_dir=out, max_turns=max_turns, progress=progress)
+                        out_dir=out, max_turns=max_turns, progress=progress, resume=resume)
+    meta = json.loads((run_dir / "run.json").read_text())
+    if meta.get("stopped"):
+        console.print(f"[yellow]{meta['stopped']}[/]")
     summary = write_report(run_dir)
     _print_summary(summary)
     console.print(f"\nReports: {run_dir / 'report.md'}  and  {run_dir / 'report.html'}")

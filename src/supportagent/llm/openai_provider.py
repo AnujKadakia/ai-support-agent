@@ -8,15 +8,18 @@ from .base import LLMResponse, Provider, ToolCall
 
 
 class OpenAIProvider(Provider):
-    def __init__(self, *a, **kw):
+    """Also serves any OpenAI-compatible API (e.g. Google Gemini) via base_url + api_key_env in models.yaml."""
+
+    def __init__(self, *a, base_url: str | None = None, api_key_env: str = "OPENAI_API_KEY", **kw):
         super().__init__(*a, **kw)
         try:
             import openai
         except ImportError as e:  # pragma: no cover
             raise RuntimeError("pip install 'supportagent[openai]' to use OpenAI models") from e
-        if not os.environ.get("OPENAI_API_KEY"):
-            raise RuntimeError("Set OPENAI_API_KEY (see .env.example)")
-        self.client = openai.OpenAI()
+        key = os.environ.get(api_key_env)
+        if not key:
+            raise RuntimeError(f"Set {api_key_env} (see .env.example)")
+        self.client = openai.OpenAI(api_key=key, base_url=base_url) if base_url else openai.OpenAI(api_key=key)
 
     @staticmethod
     def _messages(system: str, messages: list[dict]) -> list[dict]:

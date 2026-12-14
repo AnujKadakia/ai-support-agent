@@ -8,6 +8,8 @@ Adapters translate to and from each vendor's API.
 """
 from __future__ import annotations
 
+import os
+import threading
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -36,6 +38,27 @@ class LLMResponse:
     model: str = ""
 
 
+_RL_LOCK = threading.Lock()
+_RL_NEXT: dict[str, float] = {}
+
+
+def _throttle(key: str) -> None:
+    """Global requests-per-minute cap per provider (env SUPPORTAGENT_RPM), for free-tier APIs."""
+    rpm = float(os.environ.get("SUPPORTAGENT_RPM", "0") or 0)
+    if rpm <= 0:
+        return
+    with _RL_LOCK:
+        now = time.monotonic()
+        start = max(now, _RL_NEXT.get(key, 0.0))
+        _RL_NEXT[key] = start + 60.0 / rpm
+    if start > now:
+        time.sleep(start - now)
+
+
+class QuotaExhausted(RuntimeError):
+    """Daily quota is used up: stop the run instead of recording fake failures."""
+
+
 class Provider(ABC):
     def __init__(self, spec: ModelSpec, temperature: float = 0.0, max_tokens: int = 1024):
         self.spec = spec
@@ -49,6 +72,8 @@ class Provider(ABC):
                  retries: int = 4) -> LLMResponse:
         delay = 2.0
         for attempt in range(retries + 1):
+            if self.spec.provider != "mock":
+                _throttle(self.spec.provider)
             t0 = time.perf_counter()
             try:
                 resp = self._complete(system, messages, tools)
@@ -57,6 +82,8 @@ class Provider(ABC):
                 return resp
             except Exception as e:  # retry on rate limits / transient server errors
                 msg = str(e).lower()
+                if "per day" in msg or "perday" in msg or ("quota" in msg and "exceeded" in msg and "minute" not in msg):
+                    raise QuotaExhausted(str(e)[:300]) from e
                 transient = any(s in msg for s in ("rate", "429", "overloaded", "529", "500", "502", "503", "timeout", "temporarily"))
                 if attempt >= retries or not transient:
                     raise
@@ -80,7 +107,8 @@ def get_provider(name: str, temperature: float = 0.0, max_tokens: int = 1024, ro
     if spec.provider == "anthropic":
         from .anthropic_provider import AnthropicProvider
         return AnthropicProvider(spec, temperature, max_tokens)
-    if spec.provider == "openai":
+    if spec.provider in ("openai", "gemini"):
         from .openai_provider import OpenAIProvider
-        return OpenAIProvider(spec, temperature, max_tokens)
+        return OpenAIProvider(spec, temperature, max_tokens, base_url=spec.base_url,
+                              api_key_env=spec.api_key_env or "OPENAI_API_KEY")
     raise ValueError(f"Unsupported provider '{spec.provider}'")

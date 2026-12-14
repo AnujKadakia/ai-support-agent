@@ -63,3 +63,13 @@ def test_agreement_metrics(tmp_path):
     a = agreement(results, human)
     assert a["n"] == 6 and a["rule_vs_human_agreement"] == 1.0
     assert cohen_kappa([True, False], [True, False]) == 1.0
+
+
+def test_preflag_marks_doubtful_cases():
+    from supportagent.evals.preflag import is_flagged, preflag
+    cases = cfpb.build_cases(cfpb.load_file(SAMPLE), n=10)
+    c = cases[0]
+    c.expected.outcome, c.expected.also_acceptable = "card_frozen_and_dispute", []
+    c.category, c.opening_message = "fraud_small", "I sent $900 through Zelle and was scammed, I want to sue."
+    preflag(cases)
+    assert is_flagged(c) and "Payments" in c.notes and "escalate" in c.notes

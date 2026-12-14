@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from . import guardrails
 from .db import today
 from .llm import LLMResponse, Provider, get_provider
+from .llm.base import QuotaExhausted
 from .tools import TOOL_SPECS, Session
 
 SYSTEM_PROMPT = """You are the customer support assistant for Northwind Pay, a digital bank (fictional, for demo purposes).
@@ -73,6 +74,8 @@ class SupportAgent:
             turn.steps = step + 1
             try:
                 r: LLMResponse = self.provider.complete(self.system, self.messages, TOOL_SPECS)
+            except QuotaExhausted:
+                raise
             except Exception as e:  # surface provider errors without crashing a whole eval run
                 turn.error = f"{type(e).__name__}: {e}"
                 turn.reply = guardrails.SAFE_FALLBACK

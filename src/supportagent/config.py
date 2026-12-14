@@ -39,6 +39,8 @@ class ModelSpec:
     input_per_mtok: float
     output_per_mtok: float
     tier: str
+    base_url: str | None = None
+    api_key_env: str | None = None
 
     def cost(self, input_tokens: int, output_tokens: int) -> float:
         return (input_tokens * self.input_per_mtok + output_tokens * self.output_per_mtok) / 1_000_000

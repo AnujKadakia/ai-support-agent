@@ -32,3 +32,22 @@ models:
     input_per_mtok: 2.00
     output_per_mtok: 8.00
     tier: strong
+  # Google Gemini through its OpenAI-compatible endpoint. Free tier available
+  # (key from aistudio.google.com; free-tier prompts may be used by Google, so use only public/test data).
+  # "-latest" aliases follow Google's current Flash models; prices are paid-tier list prices, $0 on the free tier.
+  gemini-flash-lite:
+    provider: gemini
+    model: gemini-flash-lite-latest
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_per_mtok: 0.10
+    output_per_mtok: 0.40
+    tier: cheap
+  gemini-flash:
+    provider: gemini
+    model: gemini-flash-latest
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_per_mtok: 0.30
+    output_per_mtok: 2.50
+    tier: strong
