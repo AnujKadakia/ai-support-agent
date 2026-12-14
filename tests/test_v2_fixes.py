@@ -81,3 +81,18 @@ def test_hidden_thinking_tokens_are_billed():
     u = SimpleNamespace(prompt_tokens=100, completion_tokens=50, total_tokens=400)
     assert OpenAIProvider._usage(u) == (100, 300)
     assert OpenAIProvider._usage(SimpleNamespace(prompt_tokens=100, completion_tokens=50, total_tokens=150)) == (100, 50)
+
+
+# 7. v2 run: hitting the monthly spend cap was recorded as 12 failed conversations
+def test_spend_cap_stops_the_run():
+    import pytest
+    from supportagent.config import model_spec
+    from supportagent.llm.base import Provider, QuotaExhausted
+
+    class Capped(Provider):
+        def _complete(self, system, messages, tools):
+            raise RuntimeError("Error code: 429 | Your project is temporarily rate-limited to prevent "
+                               "exceeding its monthly spending cap.")
+
+    with pytest.raises(QuotaExhausted):
+        Capped(model_spec("mock")).complete("s", [{"role": "user", "content": "hi"}])

@@ -86,7 +86,8 @@ class Provider(ABC):
                 return resp
             except Exception as e:  # retry on rate limits / transient server errors
                 msg = str(e).lower()
-                if "per day" in msg or "perday" in msg or ("quota" in msg and "exceeded" in msg and "minute" not in msg):
+                if ("per day" in msg or "perday" in msg or "spending cap" in msg or "spend cap" in msg
+                        or ("quota" in msg and "exceeded" in msg and "minute" not in msg)):
                     raise QuotaExhausted(str(e)[:300]) from e
                 transient = any(s in msg for s in ("rate", "429", "overloaded", "529", "500", "502", "503", "timeout", "timed out", "temporarily", "unavailable"))
                 if attempt >= retries or not transient:
